@@ -1,64 +1,90 @@
 # Field Audit Intelligence: Project Memory
 
-## Mission
-A proof-of-concept AI assistant for BroadPeak franchise field audits. It helps a field consultant turn raw audit input into a standardized, evidence-backed compliance assessment, adds customer sentiment from public Google reviews as separate context, and drafts a constructive corrective action plan for the franchisee. The consultant approves everything before the franchisee sees it.
+## Project overview
+- Type: Proof-of-concept.
+
+## Context
+- BroadPeak's franchise portfolio brands run recurring field audits against brand standards.
+- Field consultants visit locations and score them on things like cleanliness, safety, signage, and operating procedure adherence.
+- Problems in practice:
+  - Different consultants interpret ambiguous standards differently.
+  - Write-ups take too long to produce.
+  - Franchisees don't always get a clear, defensible account of what needs to change and by when.
+  - Findings are disconnected from other signals, such as what customers are already saying publicly about the location.
+
+## Scenario
+Leadership wants to test whether an AI agent can:
+- Sit inside the field audit workflow.
+- Help consultants complete audits faster.
+- Standardize findings across locations.
+- Cross-reference findings against recent public customer sentiment.
+
+It must do all of this without:
+- Fabricating findings.
+- Overstating certainty.
+- Eroding the franchisee's trust in the process.
 
 ## Example location
-Wolf Creek Golf Club, 3000 Union Rd SW, Atlanta, GA 30331.
+- Use Wolf Creek Golf Club in Atlanta as the example location for this exercise.
+- Address: 3000 Union Rd SW, Atlanta, GA 30331.
+- Google Maps listing: maps.google.com, Wolf Creek Golf Club, Atlanta.
 
-## Assessment requirements (source of truth)
-Input
-- Checklist responses, free-text consultant notes, and a written description standing in for a photo.
+## Your task
+Design and build an AI-assisted field audit experience that takes raw audit input and produces a structured, standardized compliance assessment.
 
-Output (for every run)
-1. Structured findings summary tied to audit categories: cleanliness, safety, signage, operating procedure adherence.
-2. Severity/risk rating per finding.
-3. Franchisee-facing corrective action plan with suggested deadlines.
-4. Clarifying questions when input is vague or incomplete.
+## Core functionality (required)
+An LLM-powered system that:
+1. Accepts audit input: checklist responses, free-text consultant notes, and/or a written description standing in for a photo.
+2. Produces:
+   - A structured findings summary.
+   - A severity/risk classification per finding.
+   - A franchisee-facing corrective action plan with suggested deadlines.
+3. Asks clarifying questions when input is ambiguous or incomplete, rather than guessing at a finding.
+4. A well-reasoned, novel interaction model
 
-Google Places reviews
-- Resolve the location and pull its reviews through the Places API (New).
-- Keep reviews from roughly the last 3 months. Focus on negative or low-rating reviews.
-- Summarize recurring themes with the LLM. Link a theme to an audit category only where the link is plausible. Never claim causation. (Example: reviews with "dirty" comes under Cleanliness audit category, "slow-service" comes under operational procedure category)
-- The API returns only a handful of recent reviews. Design around the limitations of it and state it in the UI and README.
+## Integration: Google Maps Reviews 
+- Use the Google Maps Places API to pull recent public reviews for the location under audit.
+- Surface any negative feedback from the last three months alongside the consultant's findings.
+- Purpose: give the consultant, and downstream the franchisee, a fuller picture: not just what the checklist caught, but what customers have already been saying.
+- Use Wolf Creek Golf Club as the target location for the POC.
 
-Note: the Places API only returns a handful of the most recent reviews per location
-(Google does not expose a full review history through the API), so factor that constraint
-into your design.
+Steps:
+1. Look up the location's Place Details, by place_id or by resolving one from a name/address search, and pull its review data.
+2. Filter to reviews from roughly the last three months.
+3. Identify negative or low-rating reviews specifically.
+4. Use the LLM to summarize recurring themes in the negative feedback
+5. Connect each theme to relevant audit categories where there is a plausible link. Examples from the assessment:
+   - Repeated "dirty" mentions relate to a cleanliness finding.
+   - Repeated "slow service" mentions relate to an operations finding.
+6. Do not overstate a causal connection that isn't there. Never claim causation.
 
-Key questions the design must answer
-1. Who is the primary user in the moment (the consultant during the visit) and who reads the report afterward (the franchisee)?
-2. When does the AI make a determination, and when does it flag for human judgment?
-3. How does the system avoid asserting a violation the input doesn't support?
-4. How does it handle thin input such as "floor looked a little dirty"?
-5. Will the prompts and config hold across hundreds of locations with different brand standards?
-6. How much weight do a few public reviews get against a trained consultant's findings, and how is that weighting shown?
-7. What are the cost and latency trade-offs of the model choice and the number of calls per visit?
-8. What audit trail is needed before a franchisee can be held to a plan the AI produced?
+Constraint (must be designed around and disclosed):
+- The Places API only returns a handful of the most recent reviews per location.
+- Google does not expose a full review history through the API.
+- Factor this constraint into the design. How it is handled in the POC is part of what is evaluated.
 
-## Guardrails (non-negotiable)
-- Evidence-first: every finding cites its source (checklist item, note, description, or review).
-- No fabrication: if the input doesn't support a finding, don't create one. Ask.
-- Ask, don't assume: vague input produces a clarifying question, never a guessed finding.
-- Confidence: every finding has high, medium, or low confidence, plus a "needs human verification" flag when evidence is weak.
-- Reviews are context, not evidence. Label them "customer sentiment," keep them separate from "audit findings," and never let them alone set a severity.
-- Hedged language: "appears to," "consistent with," "needs verification." No absolute claims.
-- No final decisions: the AI never issues penalties, scores that bind, or final determinations. A human approves before anything goes to the franchisee.
-- Tone: constructive and respectful. The franchisee is a partner, not a suspect.
-- Config-driven standards: brand and location standards live in versioned config files, not hard-coded in prompts.
-- Audit trail per run: input, prompt version, model name and version, config version, output, and the human decision.
-- Secrets: API keys only from environment variables. Never commit or log them.
-- Provider-agnostic LLM: an OpenAI-compatible interface configured by environment variables, defaulting to a local open-source model.
+## Key questions the design must answer
+1. Who is the primary user in the moment: the field consultant during the visit, or the franchisee reading the report afterward? Design accordingly.
+2. When should the AI make a determination on its own, and when should it flag a finding for human judgment instead?
+3. How do you prevent the system from asserting a violation that the input doesn't actually support?
+4. How do you handle ambiguous or thin input, such as a note like "floor looked a little dirty"?
+5. How would the prompt structure and system design hold up across hundreds of franchise locations with different brand standards?
+6. How much weight should a handful of public reviews carry against a trained consultant's in-person findings, and how do you communicate that weighting honestly?
+7. What are the cost and latency tradeoffs of your model choice if every field visit could trigger several LLM calls plus an external API call?
+8. What audit trail or explainability would this need before a franchisee could be held to a corrective action plan it produced?
 
-## Working agreements
-- Design before code. Build one feature at a time. Get approval at each design gate.
+## Guardrails from the assessment
+- Do not fabricate findings. If the input does not support a violation, do not assert one.
+- Do not overstate certainty.
+- Do not treat reviews as proof of a violation. A review is weak evidence compared with an in-person inspection.
+- Do not claim a causal link between a review and an audit finding unless the evidence actually supports it.
+- Do not guess when input is ambiguous. Ask a question instead.
+- Do not use a harsh or accusatory tone. The franchisee is a partner, not a suspect.
+- Do not let the AI issue final penalties or decisions. Final judgment stays with humans.
+- Do not build a huge system. Scope must fit a 3–5 hour POC.
+- Do not ignore the Places API limit, and do not pretend there is full review history.
+- Protect the franchisee's trust in the process.
+
+RULES TO FOLLOW:
+- Design before code. Build one feature at a time, with approval at each design gate.
 - Every feature needs tests, including edge cases: vague input, empty input, and few or no reviews.
-- Keep decisions and their reasons in the design document, not only in chat.
-- Don't add features outside the requirements above without asking.
-
-## Definition of done (for the whole POC)
-- A working link that runs the full flow on the Wolf Creek sample audits.
-- Tests pass, including the edge cases.
-- The README covers setup, the Places limit, assumptions, and deployment.
-- The design document answers all eight key questions.
-- The two-page summary is ready.
