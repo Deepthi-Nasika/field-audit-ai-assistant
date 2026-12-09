@@ -6,7 +6,7 @@ from streamlit.testing.v1 import AppTest
 from assessment_view import SESSION_CALL_CAP
 from engine.llm import GroqError
 from engine.places import PlacesError
-from tests.helpers import ALL_IDS, fake_ai, fake_places, place_json
+from tests.helpers import ALL_IDS, GOLF, fake_ai, fake_places, place_json
 
 APP = Path(__file__).resolve().parent.parent / "app.py"
 NOTES = ("Arrived 10:00am. Soap dispenser was empty in the men's restroom by the pro shop. "
@@ -24,7 +24,8 @@ def has_draft(at):
     return any(s.value == DRAFT for s in at.subheader)
 
 
-def to_draft(marks=None, comments=None, notes=NOTES, photo=PHOTO, default="Pass", presets=None, location=None):
+def to_draft(marks=None, comments=None, notes=NOTES, photo=PHOTO, default="Pass", presets=None, location=None,
+             expect_draft=True):
     global K
     at = AppTest.from_file(str(APP), default_timeout=30)
     at.run()
@@ -43,9 +44,9 @@ def to_draft(marks=None, comments=None, notes=NOTES, photo=PHOTO, default="Pass"
     at.text_area(key=f"photo_{K}").set_value(photo)
     at.run()
     button(at, "Review input").click().run()
-    if not has_draft(at):                       # feedback shown: continue as written
+    if not has_draft(at):                       # feedback shown: click again (blocked if a field is vague)
         button(at, "Review input").click().run()
-    assert not at.exception and has_draft(at)
+    assert not at.exception and has_draft(at) == expect_draft
     return at
 
 
@@ -191,13 +192,12 @@ def test_critical_items_show_a_rule_set_severity_even_if_ai_says_low(monkeypatch
     assert ":red[critical]" in t and "set by rule" in t and ":gray[low]" not in t
 
 
-def test_fail_with_no_supporting_text_is_carried_as_a_gap(monkeypatch):
+def test_fail_with_no_supporting_text_never_reaches_the_draft(monkeypatch):
     fake_ai(monkeypatch, {"findings": [{"item_id": "CL-1", "severity": "low", **ACTION}]})
     at = to_draft(CL1, notes="Arrived 10:00am. Clubhouse floors clean and dry near the entrance. Cart paths clear.",
-                  photo="Photo of the cart barn wall with the extinguisher tag dated 03/2024.")
+                  photo="Photo of the cart barn wall with the extinguisher tag dated 03/2024.", expect_draft=False)
     t = text(at)
-    assert "Detail not recorded, needs follow-up" in t and "needs follow-up from the consultant" in t
-    assert "men's restroom" not in t and "Action wording taken from the standard" in t
+    assert "Draft compliance assessment" not in t and "Vague input can't be kept as it is" in t
 
 
 def test_made_up_quotes_never_reach_the_screen(monkeypatch):
@@ -510,3 +510,26 @@ def test_app_wide_count_starts_again_on_a_new_day(monkeypatch):
     calls = fake_ai(monkeypatch, GOOD_REPLY)
     to_draft(CL1, CL1_COMMENT)
     assert len(calls) == 1 and assessment_view.app_calls_today() == 1
+
+
+def test_consultant_changes_severity_in_the_draft_and_the_record_shows_it(monkeypatch):
+    fake_ai(monkeypatch, {"findings": [{"item_id": "CL-1", "severity": "medium", **ACTION}]})
+    at = to_draft(CL1, CL1_COMMENT)
+    box = at.selectbox(key=f"sev_{K}_CL-1")
+    assert box.value == "medium" and "AI suggested: medium." in text(at)
+    box.select("high").run()
+    t = text(at)
+    assert "set by you" in t and "Due within 24 hours" in t
+    t = text(issue(at).main)
+    assert "Within 24 hours" in t and "High" in t                          # the issued report follows
+    action = at.session_state["issued"][K]["record"]["actions"][0]
+    assert (action["severity"], action["severity_set_by"], action["ai_suggested_severity"],
+            action["deadline_hours"]) == ("high", "consultant", "medium", 24)   # the audit trail keeps both
+
+
+def test_critical_item_has_no_severity_dropdown(monkeypatch):
+    crit = next(i for i in GOLF.items if i.critical)
+    fake_ai(monkeypatch, {"findings": [{"item_id": crit.id, "severity": "low", **ACTION}]})
+    at = to_draft({crit.id: "Fail"}, {crit.id: "Extinguisher tag expired March 2026, pro shop wall"})
+    assert not any(b.key == f"sev_{K}_{crit.id}" for b in at.selectbox)
+    assert "set by the standard's rule for this item" in text(at)

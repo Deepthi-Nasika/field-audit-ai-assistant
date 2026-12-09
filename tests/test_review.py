@@ -54,12 +54,30 @@ def test_clear_input_passes_in_one_call():
     assert ai.calls == 1 and state.status(a.fingerprint()) == PASSED
 
 
-def test_vague_input_shows_feedback_then_unchanged_click_passes_without_a_new_call():
+def test_vague_input_cannot_be_kept_unchanged():
     ai, state, a = FakeAI(VAGUE_REPLY), ReviewState(), A()
     assert review(state, a, GOLF, ai)[0] == FEEDBACK
     assert state.status(a.fingerprint()) == FEEDBACK and state.rounds == 1
-    assert review(state, a, GOLF, ai)[0] == PASSED     # "this is all I observed"
-    assert ai.calls == 1
+    for _ in range(3):                                  # clicking again never keeps it
+        assert review(state, a, GOLF, ai)[0] == FEEDBACK and state.blocked
+    assert ai.calls == 1 and state.rounds == 1          # and no extra AI calls are spent
+
+
+def test_a_flag_on_a_pass_mark_alone_can_be_kept():
+    reply = {"field_feedback": [], "consistency_flags": [{"item_id": "CL-2", "quote": "a little dirty", "note": "Check."}]}
+    ai, state, a = FakeAI(reply), ReviewState(), A()
+    assert review(state, a, GOLF, ai)[0] == FEEDBACK
+    assert review(state, a, GOLF, ai)[0] == PASSED and not state.blocked
+
+
+def test_editing_only_some_flagged_fields_still_blocks():
+    reply = {"field_feedback": [
+        {"field": "notes", "quote": "a little dirty", "suggestion": "Say roughly how large the area was."},
+        {"field": "photo", "quote": "pro shop floor", "suggestion": "Describe what is on the floor in the photo."}]}
+    ai, state = FakeAI(reply), ReviewState()
+    review(state, A(), GOLF, ai)
+    half = A(notes="Mud across 2 m by the pro shop door at 10:15am.")
+    assert review(state, half, GOLF, ai)[0] == FEEDBACK and state.blocked and ai.calls == 1
 
 
 def test_edited_input_is_reviewed_again():
@@ -113,8 +131,9 @@ def test_a_fail_with_no_detail_gets_system_feedback_even_without_ai():
     assert review(state, a, GOLF, ai)[0] == FEEDBACK
     result = state.outcome.result(a, GOLF)
     assert result.feedback_for("item", "CL-1").origin == "system"
-    assert review(state, a, GOLF, ai)[0] == PASSED
-    assert result.findings[0].needs_detail          # carried into the draft as a gap
+    assert review(state, a, GOLF, ai)[0] == FEEDBACK and state.blocked   # must write what was seen
+    written = A(marks={"CL-1": "Fail"}, comments={"CL-1": "Men's room soap out at 10am"})
+    assert review(state, written, GOLF, ai)[0] == PASSED
 
 
 def test_without_ai_clean_input_passes_on_the_rules_alone():

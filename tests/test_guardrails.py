@@ -171,12 +171,12 @@ def test_a_photo_point_attached_to_an_item_moves_back_to_the_photo_field():
 def test_a_duplicate_of_the_same_point_is_shown_once():
     r = run({"field_feedback": [fb("photo", "Photo of the floor"),
                                 fb("item", "Photo of the floor", item_id="SF-1")]}, VAGUE)
-    assert [(f.field, f.item_id) for f in r.feedback] == [("photo", None)]
+    assert [(f.field, f.item_id) for f in r.feedback if f.origin == "ai"] == [("photo", None)]
 
 
 def test_feedback_whose_quote_is_nowhere_in_the_input_is_dropped():
     r = run({"field_feedback": [fb("notes", "the carpet was torn"), fb("photo", "")]}, VAGUE)
-    assert r.feedback == [] and r.dropped_quotes == 1
+    assert [f for f in r.feedback if f.origin == "ai"] == [] and r.dropped_quotes == 1
 
 
 def test_feedback_on_a_pass_item_or_unknown_field_is_dropped():
@@ -326,3 +326,60 @@ def test_empty_object_is_fine_and_still_lists_fail_items():
 def test_garbage_entries_inside_lists_are_skipped_not_fatal():
     r = run({"findings": [None, 5, "x", {"item_id": 7}], "consistency_flags": [None, "x"], "field_feedback": [None, 3]})
     assert [f.item_id for f in r.findings] == ["CL-1"] and not r.flags
+
+
+# ---- the hedge rule: a short Fail comment that hedges is always asked about -------------
+
+def test_hedged_short_fail_comment_gets_a_system_note_even_when_the_ai_misses_it():
+    a = A({"CL-2": "Fail"}, comments={"CL-2": "Floor looked a little dirty"}, notes="Notes.", photo="Photo.")
+    r = run({"field_feedback": []}, a)
+    fb = r.feedback_for("item", "CL-2")
+    assert fb and fb.origin == "system" and fb.quote == "Floor looked a little dirty"
+    assert fb.suggestion.startswith("Say where it was")
+
+
+def test_hedge_rule_does_not_repeat_a_point_the_ai_already_made():
+    a = A({"CL-2": "Fail"}, comments={"CL-2": "Floor looked a little dirty"}, notes="Notes.", photo="Photo.")
+    r = run({"field_feedback": [fb("item", "a little dirty", item_id="CL-2")]}, a)
+    assert [f.origin for f in r.feedback if f.item_id == "CL-2"] == ["ai"]
+
+
+def test_specific_or_longer_comments_are_not_caught_by_the_hedge_rule():
+    for comment in ("Mud trail about 2 m long by the pro shop door at 10am",
+                    "Clubhouse lobby floor a little dirty: mud by the entrance mat, about 1 m wide",
+                    "Soap out in men's room"):
+        a = A({"CL-2": "Fail"}, comments={"CL-2": comment}, notes="Notes.", photo="Photo.")
+        assert run({"field_feedback": []}, a).feedback_for("item", "CL-2") is None, comment
+
+
+def test_hedge_rule_only_looks_at_fail_comments():
+    a = A({"CL-2": "Pass"}, comments={"CL-2": "Floor a little dirty"}, notes="Notes.", photo="Photo.")
+    assert run({"field_feedback": []}, a).feedback == []
+
+
+# ---- consultant severity -------------------------------------------------------------
+
+def test_consultant_can_change_a_severity_and_the_deadline_follows_the_standard():
+    from engine.guardrails import with_consultant_severity
+    a = A({"CL-1": "Fail"}, comments={"CL-1": "Soap out in men's room"}, notes="Notes.", photo="Photo.")
+    r = run({"findings": [{"item_id": "CL-1", "severity": "medium"}]}, a)
+    changed = with_consultant_severity(r, {"CL-1": "high"}, GOLF).findings[0]
+    assert (changed.severity, changed.severity_source, changed.suggested_severity) == ("high", "consultant", "medium")
+    assert changed.deadline_hours == GOLF.deadline_hours["high"]
+    same = with_consultant_severity(r, {"CL-1": "medium"}, GOLF).findings[0]
+    assert same.severity_source == "ai"                   # confirming the suggestion changes nothing
+
+
+def test_consultant_cannot_change_a_critical_items_severity():
+    from engine.guardrails import with_consultant_severity
+    crit = next(i for i in GOLF.items if i.critical)
+    a = A({crit.id: "Fail"}, comments={crit.id: "Tag expired March 2026 at the pro shop"}, notes="N.", photo="P.")
+    f = with_consultant_severity(run({"findings": []}, a), {crit.id: "low"}, GOLF).findings[0]
+    assert (f.severity, f.severity_source) == ("critical", "rule")
+
+
+def test_unknown_severity_choice_is_ignored():
+    from engine.guardrails import with_consultant_severity
+    a = A({"CL-1": "Fail"}, comments={"CL-1": "Soap out in men's room"}, notes="Notes.", photo="Photo.")
+    r = run({"findings": [{"item_id": "CL-1", "severity": "low"}]}, a)
+    assert with_consultant_severity(r, {"CL-1": "extreme"}, GOLF).findings[0].severity == "low"

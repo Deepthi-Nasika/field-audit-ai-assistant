@@ -31,7 +31,8 @@ HOW_IT_WAS_MADE = (      # for the compliance team's record (trail), not the fra
 )
 FRANCHISEE_HOW_MADE = (
     "Your field consultant visited the location in person, checked each item against the brand standard "
-    "and marked it Pass, Fail or N/A, recorded notes on what they saw, and chose the audit status. "
+    "and marked it Pass, Fail or N/A, recorded notes on what they saw, confirmed the severity of each "
+    "finding, and chose the audit status. "
     "Each corrective action comes from an item marked Fail, and its deadline follows the brand "
     "standard's timeline for that severity level."
 )
@@ -99,7 +100,10 @@ def build_record(report: Report, audit: AuditInput, *, version: int, issued_at: 
             "category": a.category,
             "severity": a.finding.severity,
             "severity_set_by": {"rule": "standard's rule", "ai": "AI suggestion",
-                                "none": "not rated"}[a.finding.severity_source],
+                                "consultant": "consultant", "none": "not rated"}[a.finding.severity_source],
+            "ai_suggested_severity": (a.finding.suggested_severity
+                                      if a.finding.severity_source == "consultant" else a.finding.severity
+                                      if a.finding.severity_source == "ai" else None),
             "found": a.finding.summary,
             "comment": (audit.checklist[a.finding.item_id].comment or "").strip()
                        if a.finding.item_id in audit.checklist else "",
