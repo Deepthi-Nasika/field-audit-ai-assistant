@@ -384,14 +384,14 @@ def test_a_photo_point_shows_once_under_the_photo_never_in_a_checklist_section(m
     assert not any(b.label == "Generate compliance assessment" for b in at.button)
 
 
-def test_unchanged_second_click_continues_and_marks_the_gap(monkeypatch):
+def test_unchanged_second_click_is_blocked_until_the_field_is_edited(monkeypatch):
     calls = fake_ai(monkeypatch, VAGUE_REPLY)
     at = vague_form(fresh())
     review_button(at).click().run()
     review_button(at).click().run()
     assert len(calls) == 1                                    # no new call for unchanged input
-    assert any(s.value == "Draft compliance assessment" for s in at.subheader)
-    assert not any("what was on the floor" in i.value for i in at.warning)   # feedback cleared
+    assert not any(s.value == "Draft compliance assessment" for s in at.subheader)
+    assert "Vague input can't be kept as it is" in text(at)
 
 
 def test_editing_a_field_clears_its_note_and_review_runs_again(monkeypatch):
@@ -420,6 +420,9 @@ def test_fail_with_no_comment_gets_a_rule_note_even_without_ai():
                for i in sections(at)[2].warning)
     assert "built-in checks only" in text(at)
     review_button(at).click().run()
+    assert not any(s.value == "Draft compliance assessment" for s in at.subheader)   # must write it first
+    at.text_input(key="cmt_wolf-creek_full_audit_SG-1").set_value("Entrance sign letter missing, left side").run()
+    review_button(at).click().run()
     assert any(s.value == "Draft compliance assessment" for s in at.subheader)
 
 
@@ -441,11 +444,13 @@ def example_button(at):
     return next((b for b in at.button if b.label == "Load example visit"), None)
 
 
-def test_guide_is_open_on_a_blank_form_and_closes_once_marking_starts():
+def test_guide_lives_in_the_sidebar_closed_until_opened():
     at = fresh()
-    assert guide(at).proto.expanded and "Click Review input" in guide(at).markdown[0].value
-    at.radio(key="mark_wolf-creek_full_audit_CL-1").set_value("Pass").run()
-    assert not guide(at).proto.expanded
+    g = next(e for e in at.sidebar.expander if e.label == GUIDE)
+    assert not g.proto.expanded and "Click Review input" in g.markdown[0].value
+    assert "unchanged" not in g.markdown[0].value          # no "keep it as it is" path any more
+    assert not any(e.label == GUIDE for e in at.main.expander)
+    assert "Open the sidebar" in text(at)
 
 
 def test_example_visit_fills_the_form_and_the_ai_asks_about_the_vague_note(monkeypatch):

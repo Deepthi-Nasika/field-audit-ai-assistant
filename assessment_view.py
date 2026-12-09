@@ -10,7 +10,7 @@ import pandas as pd
 import streamlit as st
 
 from engine import llm, places, review_themes, triage
-from engine.guardrails import Finding
+from engine.guardrails import Finding, with_consultant_severity
 from engine.llm import GroqError
 from engine.models import AuditInput
 from engine.registry import Location
@@ -157,18 +157,37 @@ def _render_decision(r: Report, sc_key: str) -> None:
                    "A quick note on why helps the franchisee and the audit record.]")
 
 
-def _render_actions(r: Report) -> None:
+SEVERITY_CHOICES = ("low", "medium", "high")
+
+
+def _severity_picker(f: Finding, sc_key: str, deadlines: dict) -> None:
+    """The consultant confirms or changes the severity. Critical items keep the standard's rule."""
+    if f.severity_source == "rule":
+        st.caption("Severity: **critical**, set by the standard's rule for this item (can't be changed here).")
+        return
+    ai = f.suggested_severity if f.severity_source == "consultant" else f.severity
+    st.selectbox(
+        "Severity (your call)", SEVERITY_CHOICES, key=f"sev_{sc_key}_{f.item_id}",
+        index=SEVERITY_CHOICES.index(ai) if ai in SEVERITY_CHOICES else None,
+        placeholder="Choose a severity", format_func=lambda s: f"{s} ({deadlines[s]} h to fix)",
+        help="The deadline follows the standard's timeline for the severity you choose.")
+    st.caption(f"AI suggested: {ai}." if ai else "The AI didn't suggest a severity: please choose one.")
+
+
+def _render_actions(r: Report, sc_key: str, standards: Standards) -> None:
     st.markdown("#### 4. Corrective action plan")
     if not r.actions:
         st.write("No items were marked Fail, so no corrective actions are needed.")
         return
     st.caption("One action per item marked Fail, most urgent first. Quotes are the consultant's own words. "
-               "Severity for critical items and every deadline are set by the standard's rules.")
+               "You confirm or change each severity; critical items keep the standard's rule, and every "
+               "deadline follows the standard's timeline.")
     for n, a in enumerate(r.actions, 1):
         f = a.finding
-        by = {"rule": "set by rule", "ai": "suggested by AI"}.get(f.severity_source, "")
+        by = {"rule": "set by rule", "ai": "suggested by AI", "consultant": "set by you"}.get(f.severity_source, "")
         with st.container(border=True):
             st.markdown(f"**{n}. {f.item_title}** · {a.category} · {_severity_label(f)}" + (f" ({by})" if by else ""))
+            _severity_picker(f, sc_key, standards.deadline_hours)
             st.markdown(f"**{_due(a)}**")
             st.markdown(f"*What was found:* {f.summary}")
             for q in f.evidence:
@@ -360,8 +379,11 @@ def render_draft(audit: AuditInput, location: Location, standards: Standards,
     ss = st.session_state
     outcome = state.outcome or Outcome()
     customers = load_customer_feedback(location, standards, state.passed_at)
+    choices = {k[len(f"sev_{sc_key}_"):]: v for k, v in ss.items()
+               if isinstance(k, str) and k.startswith(f"sev_{sc_key}_")}
+    result = with_consultant_severity(outcome.result(audit, standards), choices, standards)
     report = build_report(
-        audit, location, standards, score(audit, standards), outcome.result(audit, standards),
+        audit, location, standards, score(audit, standards), result,
         state.passed_at, ss.get(f"decision_{sc_key}"), ss.get(f"decnote_{sc_key}", ""),
         outcome.run, outcome.error, customers)
     _render_header(report)
@@ -369,7 +391,7 @@ def render_draft(audit: AuditInput, location: Location, standards: Standards,
     st.write(report.summary)
     _render_score(report)
     _render_decision(report, sc_key)
-    _render_actions(report)
+    _render_actions(report, sc_key, standards)
     _render_flags(report)
     _render_customers(report)
     _render_observations(report)

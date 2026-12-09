@@ -4,10 +4,11 @@
    If anything is missing, no AI call is made.
 2. Otherwise one AI call reviews the input (only when the input changed since the last call).
 3. If the AI (or a rule) says a field needs more detail, that feedback is shown next to the
-   field, and the consultant can edit and click Review again.
-4. Clicking Review again with nothing changed means "this is all I observed": the review
-   passes, and any gap is carried into the draft as "Detail not recorded, needs follow-up".
-   After MAX_FEEDBACK_ROUNDS rounds of feedback the review passes on the next click either way.
+   field. The consultant must edit every field that got feedback: clicking Review again with
+   a flagged field unchanged does not continue (vague input can't be kept as it is).
+4. A consistency flag on a Pass or N/A item is only a prompt to double-check: clicking again
+   unchanged keeps the mark. After MAX_FEEDBACK_ROUNDS rounds of feedback, once every flagged
+   field has been edited, the review passes and the consultant's edited wording stands.
 
 The AI never fills a gap by guessing.
 """
@@ -55,6 +56,8 @@ class ReviewState:
     rounds: int = 0                # feedback rounds shown so far
     passed_fp: str | None = None   # the input that passed review
     passed_at: datetime | None = None  # when it passed: the visit time deadlines count from
+    shown_feedback: tuple = ()     # the field feedback shown in the last round
+    blocked: bool = False          # last click had flagged fields still unedited
 
     def status(self, fp: str) -> str | None:
         if self.passed_fp == fp:
@@ -77,6 +80,11 @@ def review(state: ReviewState, audit: AuditInput, standards: Standards, fetch: F
         return GAPS, gaps
 
     fp = audit.fingerprint()
+    if state.passed_fp != fp and unresolved_feedback(state, audit):
+        state.blocked = True       # a flagged field was left as it is: vague input can't be kept
+        state.passed_fp = None
+        return FEEDBACK, []
+    state.blocked = False
     if state.outcome_fp != fp:
         state.outcome = fetch(audit, standards)
         state.outcome_fp = fp
@@ -86,6 +94,7 @@ def review(state: ReviewState, audit: AuditInput, standards: Standards, fetch: F
         state.rounds += 1
         state.shown_fp = fp
         state.reviewed = audit
+        state.shown_feedback = tuple(result.feedback)
         state.passed_fp = None
         return FEEDBACK, []
 
@@ -95,24 +104,31 @@ def review(state: ReviewState, audit: AuditInput, standards: Standards, fetch: F
     return PASSED, []
 
 
+def _unchanged(field: str, item_id: str | None, audit: AuditInput, before: AuditInput) -> bool:
+    if field == "notes":
+        return audit.notes == before.notes
+    if field == "photo":
+        return audit.photo_description == before.photo_description
+    return audit.checklist.get(item_id) == before.checklist.get(item_id)
+
+
+def unresolved_feedback(state: ReviewState, audit: AuditInput) -> list:
+    """Feedback from the last round whose field the consultant hasn't edited yet."""
+    if state.reviewed is None:
+        return []
+    return [f for f in state.shown_feedback if _unchanged(f.field, f.item_id, audit, state.reviewed)]
+
+
 def visible_feedback(state: ReviewState, result: TriageResult, audit: AuditInput) -> TriageResult:
     """Only the notes whose field is unchanged since the review. Editing a field clears its note."""
     before = state.reviewed
     if before is None:
         return result
-
-    def unchanged(field: str, item_id: str | None) -> bool:
-        if field == "notes":
-            return audit.notes == before.notes
-        if field == "photo":
-            return audit.photo_description == before.photo_description
-        return audit.checklist.get(item_id) == before.checklist.get(item_id)
-
     return dataclasses.replace(
         result,
-        feedback=[f for f in result.feedback if unchanged(f.field, f.item_id)],
+        feedback=[f for f in result.feedback if _unchanged(f.field, f.item_id, audit, before)],
         flags=[fl for fl in result.flags
-               if unchanged("item", fl.item_id) and quote_in_text(fl.quote, audit.evidence_text())],
+               if _unchanged("item", fl.item_id, audit, before) and quote_in_text(fl.quote, audit.evidence_text())],
     )
 
 
@@ -122,3 +138,5 @@ def retry(state: ReviewState) -> None:
     state.outcome_fp = None
     state.shown_fp = None   # a fresh AI result gets its own look
     state.passed_fp = None
+    state.shown_feedback = ()   # the AI's earlier notes no longer bind
+    state.blocked = False

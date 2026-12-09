@@ -143,7 +143,7 @@ def _load_example(loc: Location, standards: Standards, ex: Example) -> None:
         ss[f"mark_{sc}_{item_id}"] = mark
         ss[f"cmt_{sc}_{item_id}"] = ex.comments.get(item_id, "")
     ss[f"notes_{sc}"], ss[f"photo_{sc}"] = ex.notes, ex.photo
-    for key in (f"decision_{sc}", f"decnote_{sc}"):
+    for key in (f"decision_{sc}", f"decnote_{sc}", *[k for k in ss if str(k).startswith(f"sev_{sc}_")]):
         ss.pop(key, None)
     ss.setdefault("drafts", {}).pop(sc, None)
     ss.setdefault("issued", {}).pop(sc, None)
@@ -153,7 +153,7 @@ def _load_example(loc: Location, standards: Standards, ex: Example) -> None:
 GUIDE = """1. **Pick the location** (Wolf Creek Golf Club is a real place with live Google reviews), or load the example visit.
 2. **Mark every checklist item** and write what you saw for each Fail, plus the visit notes and photo description.
 3. **Click Review input.** The AI reads your notes against the brand standard. If a note is vague, it says what to add,
-   right next to that field. Edit it, or click again unchanged to keep it and mark the gap for follow-up.
+   right next to that field. Edit each of those fields, then click Review input again.
 4. **Read the draft:** findings, corrective actions with deadlines, and what customers say on Google, side by side.
    Then choose the audit status yourself.
 5. **Click Generate compliance assessment** to download the PDF for the franchisee and the JSON record for the
@@ -161,8 +161,7 @@ GUIDE = """1. **Pick the location** (Wolf Creek Golf Club is a real place with l
 
 
 def render_guide(loc: Location, standards: Standards, audit: AuditInput, locked: bool) -> None:
-    started = any(e.response for e in audit.checklist.values())
-    with st.expander("How to use this demo", expanded=not started, icon="💡"):
+    with st.expander("How to use this demo", expanded=False, icon="💡"):
         st.markdown(GUIDE)
         st.caption("The AI never decides the audit status, adds or removes a finding, or sets a deadline. "
                    "Those come from your marks and the standard's rules.")
@@ -189,7 +188,8 @@ def main() -> None:
 
     st.markdown(CSS, unsafe_allow_html=True)
     st.title("Field Audit Intelligence")
-    st.caption("Record the visit, review it with the AI assistant, then issue the compliance assessment.")
+    st.caption("Record the visit, review it with the AI assistant, then issue the compliance assessment. "
+               "New here? Open the sidebar (» at the top left) for how to use this demo and an example visit.")
 
     types = registry.types()
     col_type, col_std = st.columns(2)
@@ -241,7 +241,8 @@ def main() -> None:
     def field_gap(name: str) -> Gap | None:
         return next((g for g in shown_gaps if g.field == name), None)
 
-    render_guide(loc, standards, audit, locked)
+    with st.sidebar:
+        render_guide(loc, standards, audit, locked)
     st.subheader("1. Checklist :red[*]")
     st.markdown("Mark every item Pass, Fail or N/A.\n"
                 "- :green[**Pass**] means it meets all standards for the item.\n"
@@ -286,12 +287,16 @@ def main() -> None:
     if shown_gaps:
         st.caption(f":red[Before the review can run: {summarize(shown_gaps, len(standards.items))}]")
     elif status == FEEDBACK:
-        if result and result.needs_attention:
+        if state.blocked and result and result.feedback:
+            st.warning("Edit each field marked ✏️ before continuing. Vague input can't be kept as it is, "
+                       "because the franchisee needs to know exactly what to fix.")
+        elif result and result.needs_attention:
             st.warning(
                 f"A few details would make this clearer for the franchisee (review {state.rounds} of "
-                f"{MAX_FEEDBACK_ROUNDS}). Each field shows what to add. Edit and click Review input "
-                "again. If that is all you observed, click it again without changes and any gaps "
-                "will be marked for follow-up."
+                f"{MAX_FEEDBACK_ROUNDS}). Each field shows what to add. Edit those fields and click "
+                "Review input again."
+                + (" A note on a Pass or N/A mark is only a prompt to double-check: you can keep the mark."
+                   if result.flags else "")
             )
         else:
             st.caption("All the suggested fields have been edited. Click Review input to check them.")

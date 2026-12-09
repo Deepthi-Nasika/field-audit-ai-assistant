@@ -8,7 +8,7 @@ didn't write, and it never sets a severity for a critical item or any deadline.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from engine.models import FAIL, NA, PASS, AuditInput
 from engine.standards import Standards
@@ -27,6 +27,13 @@ FIELDS = ("notes", "photo", "item")
 SUGGESTION_MIN, SUGGESTION_LIMIT = 15, 200   # one plain sentence per box
 SYSTEM_SUGGESTION = ("Describe what you saw, where it was (for example, gate 3 or kitchen 2) "
                      "and how much or how many.")
+# A short Fail comment that hedges ("a little", "kind of") is too thin to act on, whatever
+# the AI said. This rule makes sure it is always asked about, even if the AI misses it.
+HEDGE = re.compile(r"\b(a little|a bit|kind of|sort of|kinda|somewhat|slightly|maybe|possibly|"
+                   r"might have|not great|not ideal)\b", re.IGNORECASE)
+HEDGE_MAX_WORDS = 8
+HEDGE_SUGGESTION = ("Say where it was and what exactly you saw (for example, the clubhouse lobby, "
+                    "a mud trail about 2 metres long).")
 
 # Words that don't belong in a partner-facing report. Text containing them is replaced
 # with neutral wording from the standard instead of being shown.
@@ -47,7 +54,7 @@ class Finding:
     item_title: str
     category_id: str
     severity: str | None        # 'low' | 'medium' | 'high' | 'critical' | None (unrated)
-    severity_source: str        # 'ai' | 'rule' (critical item) | 'none'
+    severity_source: str        # 'ai' | 'rule' (critical item) | 'consultant' | 'none'
     summary: str
     evidence: tuple[str, ...]   # verbatim quotes from the consultant's own text
     needs_detail: bool          # no supporting text: shown as "Detail not recorded, needs follow-up"
@@ -56,6 +63,7 @@ class Finding:
     done_when: str = ""
     action_source: str = "standard"   # 'ai' | 'standard' (neutral fallback built from the standard)
     deadline_hours: int | None = None  # from the standard's rules by severity; None if unrated
+    suggested_severity: str | None = None  # the AI's suggestion, kept when the consultant changes it
 
 
 @dataclass(frozen=True)
@@ -106,6 +114,11 @@ def quote_in_text(quote: str, text: str) -> bool:
     return len(q) >= 3 and q in _squash(text)
 
 
+def is_hedged(text: str) -> bool:
+    """True for a short comment that hedges, such as "Floor looked a little dirty"."""
+    return bool(HEDGE.search(text or "")) and len((text or "").split()) < HEDGE_MAX_WORDS
+
+
 def _clip(value, limit: int) -> str:
     return re.sub(r"\s+", " ", str(value or "")).strip()[:limit]
 
@@ -150,6 +163,19 @@ def deadline_for(severity: str | None, standards: Standards) -> int | None:
     if severity is None:
         return None
     return standards.deadline_hours["high" if severity == CRITICAL else severity]
+
+
+def with_consultant_severity(result: "TriageResult", choices: dict, standards: Standards) -> "TriageResult":
+    """Apply the consultant's severity choices. Critical items keep the standard's rule;
+    every deadline still comes from the standard's timeline for the chosen severity."""
+    out = []
+    for f in result.findings:
+        sev = choices.get(f.item_id)
+        if f.severity_source != "rule" and sev in SEVERITIES and sev != f.severity:
+            f = replace(f, severity=sev, severity_source="consultant", suggested_severity=f.severity,
+                        deadline_hours=deadline_for(sev, standards))
+        out.append(f)
+    return replace(result, findings=out)
 
 
 def _quotes(raw, evidence_text: str, counter: list[int]) -> list[str]:
@@ -279,6 +305,14 @@ def validate_triage(raw, audit: AuditInput, standards: Standards) -> TriageResul
     for iid in missing_detail:
         if ("item", iid) not in targets:
             result.feedback.append(Feedback("item", SYSTEM_SUGGESTION, "", iid, "system"))
+            targets.add(("item", iid))
+
+    # A short, hedged Fail comment always gets a note too, in case the AI missed it.
+    for iid in items:
+        comment = (audit.checklist[iid].comment or "").strip() if marks[iid] == FAIL else ""
+        if comment and ("item", iid) not in targets and is_hedged(comment):
+            result.feedback.append(Feedback("item", HEDGE_SUGGESTION, re.sub(r"\s+", " ", comment), iid, "system"))
+            targets.add(("item", iid))
 
     order = {"notes": 0, "photo": 1}
     position = {i.id: n for n, i in enumerate(standards.items)}
