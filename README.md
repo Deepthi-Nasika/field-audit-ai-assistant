@@ -4,10 +4,10 @@ An AI-assisted field audit for franchise locations. A field consultant records a
 checks the input against the brand standard and asks for missing detail, and the app issues a
 standardized compliance assessment, with recent Google reviews shown alongside as context.
 
-**Live demo:** https://field-audit-intelligence.streamlit.app/
-**Written summary:** [PDF](docs/Field-Audit-Intelligence-Summary.pdf)
-**Main prompts:** [PDF](docs/Field-Audit-Intelligence-Prompts.pdf)
-**Example location:** Wolf Creek Golf Club, 3000 Union Rd SW, Atlanta, GA 30331
+**Live demo:** https://field-audit-intelligence.streamlit.app/ <br>
+**Written summary:** [PDF](docs/Field-Audit-Intelligence-Summary.pdf) <br>
+**Main prompts:** [PDF](docs/Field-Audit-Intelligence-Prompts.pdf) <br>
+**Example location:** Wolf Creek Golf Club, 3000 Union Rd SW, Atlanta, GA 30331 <br>
 
 ## Try it in a minute
 
