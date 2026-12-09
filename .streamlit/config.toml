@@ -1,0 +1,9 @@
+# Light theme with one soft blue accent.
+[theme]
+base = "light"
+primaryColor = "#2f6fb0"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f6fa"
+textColor = "#212529"
+linkColor = "#2f6fb0"
+borderColor = "#dce3ec"

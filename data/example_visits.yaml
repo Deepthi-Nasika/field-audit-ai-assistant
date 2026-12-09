@@ -1,0 +1,16 @@
+# Example visits for the "Load example visit" button, keyed by franchise type and standard.
+# Items not listed are marked Pass. One note is left vague on purpose ("Floor looked a little
+# dirty"), so the AI review asks for the missing detail and the feedback loop can be seen.
+golf_club/full_audit:
+  marks:
+    CL-1: Fail
+    CL-2: Fail
+  comments:
+    CL-1: "Men's locker room by the pro shop: 2 of 3 soap dispensers empty and paper towels out at 10:15am."
+    CL-2: "Floor looked a little dirty"
+  notes: >-
+    Visited 9:30-11:00am on a Tuesday. The course was busy and staff were friendly. Locker room
+    supplies ran low mid-morning; the attendant restocked after I flagged it.
+  photo: >-
+    Men's locker room sink counter with three wall soap dispensers; two show empty windows and the
+    paper towel holder is empty.

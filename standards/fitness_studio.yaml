@@ -1,0 +1,77 @@
+# ILLUSTRATIVE SAMPLE standards for the POC. Not real brand standards.
+type_id: fitness_studio
+type_name: Fitness Studio
+standard_id: full_audit
+standard_name: Full Audit
+brand: "Sample Fitness Studio Brand (illustrative)"
+version: "2026-12-sample-1"
+
+scoring:
+  min_pass_pct: 80
+  deadline_hours:
+    low: 72
+    medium: 48
+    high: 24
+
+categories:
+  - id: safety
+    name: Safety
+    items:
+      - id: SF-1
+        title: AED accessible and checked
+        standard: "An AED is visible, accessible and its status indicator shows ready."
+        critical: true
+      - id: SF-2
+        title: Equipment free of damage
+        standard: "Equipment on the floor has no frayed cables, loose parts or damaged padding."
+        critical: true
+      - id: SF-3
+        title: Exits clear and marked
+        standard: "Emergency exits are unobstructed and exit signs are lit."
+        critical: false
+  - id: cleanliness
+    name: Cleanliness
+    items:
+      - id: CL-1
+        title: Equipment wiped and sanitizer stocked
+        standard: "Wipe or spray stations are stocked and equipment is visibly clean."
+        critical: false
+      - id: CL-2
+        title: Locker rooms
+        standard: "Locker rooms and showers are clean, dry and free of odor."
+        critical: false
+      - id: CL-3
+        title: Towels stocked
+        standard: "Clean towels are stocked and used towels are not left on the floor."
+        critical: false
+  - id: signage
+    name: Signage
+    items:
+      - id: SG-1
+        title: Entrance and brand signage intact
+        standard: "Entrance and brand signs are complete, legible and undamaged."
+        critical: false
+      - id: SG-2
+        title: Rules and safety notices posted
+        standard: "Facility rules and safety notices are posted where members can see them."
+        critical: false
+      - id: SG-3
+        title: Class schedule current
+        standard: "The posted class schedule matches the current schedule."
+        critical: false
+  - id: operations
+    name: Operations
+    items:
+      - id: OP-1
+        title: Front desk staffed during hours
+        standard: "The front desk is staffed during posted hours and members are greeted."
+        critical: false
+      - id: OP-2
+        title: Member check-in process
+        standard: "Member check-in is completed without an unreasonable wait."
+        critical: false
+      - id: OP-3
+        title: Pool and sauna operations
+        standard: "Pool and sauna logs are completed for the day and the area is open per posted hours."
+        critical: false
+        na_hint: "Mark N/A when the location has no pool or sauna."
