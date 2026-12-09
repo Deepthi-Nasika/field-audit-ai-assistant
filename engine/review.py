@@ -5,7 +5,9 @@
 2. Otherwise one AI call reviews the input (only when the input changed since the last call).
 3. If the AI (or a rule) says a field needs more detail, that feedback is shown next to the
    field. The consultant must edit every field that got feedback: clicking Review again with
-   a flagged field unchanged does not continue (vague input can't be kept as it is).
+   a flagged field unchanged does not continue (vague input can't be kept as it is). Later
+   reviews only ask about fields edited since the last round: a field that already passed
+   and wasn't changed stays accepted.
 4. A consistency flag on a Pass or N/A item is only a prompt to double-check: clicking again
    unchanged keeps the mark. After MAX_FEEDBACK_ROUNDS rounds of feedback, once every flagged
    field has been edited, the review passes and the consultant's edited wording stands.
@@ -40,10 +42,27 @@ PASSED = "passed"       # ready for the draft
 class Outcome:
     run: TriageRun | None = None
     error: GroqError | None = None
+    made_for: AuditInput | None = None   # the input this outcome reviewed
+    since: AuditInput | None = None      # the input the previous feedback round reviewed, if any
 
     def result(self, audit: AuditInput, standards: Standards) -> TriageResult:
-        """The AI's checked result, or the rule-only result when the AI wasn't available."""
-        return self.run.result if self.run else validate_triage({}, audit, standards)
+        """The AI's checked result, or the rule-only result when the AI wasn't available.
+
+        After a feedback round, only fields edited since that round can get new questions or
+        flags: a field that was already reviewed and left unchanged stays accepted, so the
+        consultant isn't asked about something that passed a minute ago."""
+        r = self.run.result if self.run else validate_triage({}, audit, standards)
+        if self.since is None or self.made_for is None:
+            return r
+        now, before = self.made_for, self.since
+        edited = [(f, i) for f, i in _fields(now) if not _unchanged(f, i, now, before)]
+        edited_text = " ".join(_text(now, f, i) for f, i in edited)
+        return dataclasses.replace(
+            r,
+            feedback=[f for f in r.feedback if (f.field, f.item_id if f.field == "item" else None) in edited],
+            flags=[fl for fl in r.flags                       # its item's mark changed, or its quote is new
+                   if ("item", fl.item_id) in edited or quote_in_text(fl.quote, edited_text)],
+        )
 
 
 @dataclass
@@ -87,6 +106,7 @@ def review(state: ReviewState, audit: AuditInput, standards: Standards, fetch: F
     state.blocked = False
     if state.outcome_fp != fp:
         state.outcome = fetch(audit, standards)
+        state.outcome.made_for, state.outcome.since = audit, state.reviewed
         state.outcome_fp = fp
 
     result = state.outcome.result(audit, standards)
@@ -102,6 +122,19 @@ def review(state: ReviewState, audit: AuditInput, standards: Standards, fetch: F
         state.passed_at = now()
     state.passed_fp = fp
     return PASSED, []
+
+
+def _fields(audit: AuditInput) -> list[tuple[str, str | None]]:
+    return [("notes", None), ("photo", None)] + [("item", iid) for iid in audit.checklist]
+
+
+def _text(audit: AuditInput, field: str, item_id: str | None) -> str:
+    if field == "notes":
+        return audit.notes
+    if field == "photo":
+        return audit.photo_description
+    entry = audit.checklist.get(item_id)
+    return entry.comment if entry else ""
 
 
 def _unchanged(field: str, item_id: str | None, audit: AuditInput, before: AuditInput) -> bool:

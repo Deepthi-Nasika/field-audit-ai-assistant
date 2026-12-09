@@ -153,7 +153,8 @@ def _load_example(loc: Location, standards: Standards, ex: Example) -> None:
 GUIDE = """1. **Pick the location** (Wolf Creek Golf Club is a real place with live Google reviews), or load the example visit.
 2. **Mark every checklist item** and write what you saw for each Fail, plus the visit notes and photo description.
 3. **Click Review input.** The AI reads your notes against the brand standard. If a note is vague, it says what to add,
-   right next to that field. Edit each of those fields, then click Review input again.
+   right next to that field. Edit each of those fields, then click Review input again: later reviews only check
+   what you changed.
 4. **Read the draft:** findings, corrective actions with deadlines, and what customers say on Google, side by side.
    Then choose the audit status yourself.
 5. **Click Generate compliance assessment** to download the PDF for the franchisee and the JSON record for the

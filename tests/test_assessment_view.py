@@ -230,8 +230,7 @@ def test_changing_the_form_hides_the_draft_and_a_new_review_calls_again(monkeypa
     at.radio(key=f"mark_{K}_CL-2").set_value("N/A").run()
     assert not has_draft(at)
     button(at, "Review input").click().run()
-    assert len(calls) == 2 and not has_draft(at)          # the flag is shown in place first
-    button(at, "Review input").click().run()
+    # one new call; the flag the consultant already kept (OP-2, unchanged) isn't raised again
     assert len(calls) == 2 and has_draft(at)
 
 
