@@ -1,0 +1,5 @@
+streamlit>=1.40
+requests>=2.32
+PyYAML>=6.0
+fpdf2>=2.8
+pytest>=8.0

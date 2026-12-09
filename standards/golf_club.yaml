@@ -1,0 +1,94 @@
+# ILLUSTRATIVE SAMPLE standards for the POC. Not real BroadPeak brand standards.
+# One file per scoring standard. Drop in another file with the same type_id and a new
+# standard_id and it appears in the Scoring standard dropdown for that franchise type.
+type_id: golf_club
+type_name: Golf Club
+standard_id: full_audit
+standard_name: Full Audit
+brand: "Sample Golf Club Brand (illustrative)"
+version: "2026-12-sample-1"
+
+scoring:
+  min_pass_pct: 80          # below this score -> suggested status "Rejected"
+  deadline_hours:           # corrective-action deadlines by severity (rules, not LLM output)
+    low: 72
+    medium: 48
+    high: 24
+
+categories:
+  - id: cleanliness
+    name: Cleanliness
+    items:
+      - id: CL-1
+        title: Restrooms clean and stocked
+        standard: "Restrooms are free of visible soil and odor, and soap, paper towels and toilet paper are stocked."
+        critical: false
+      - id: CL-2
+        title: Clubhouse floors and surfaces
+        standard: "Floors and surfaces in public areas are free of spills, debris and sticky residue."
+        critical: false
+      - id: CL-3
+        title: Trash receptacles
+        standard: "Trash receptacles are not overflowing and are emptied at least every shift."
+        critical: false
+      - id: CL-4
+        title: Grounds free of litter
+        standard: "Parking area, entrance and tee areas are free of litter."
+        critical: false
+
+  - id: safety
+    name: Safety
+    items:
+      - id: SF-1
+        title: Fire extinguishers charged and current
+        standard: "Extinguishers are accessible, charged, and their inspection tags are current."
+        critical: true
+      - id: SF-2
+        title: Walkways and cart paths clear
+        standard: "Walkways and cart paths are free of trip hazards and standing water."
+        critical: true
+      - id: SF-3
+        title: First-aid kit stocked and accessible
+        standard: "A first-aid kit is accessible to staff and stocked per the posted checklist."
+        critical: false
+      - id: SF-4
+        title: Severe-weather procedure posted
+        standard: "The lightning and severe-weather procedure is posted where staff and players can see it."
+        critical: false
+
+  - id: signage
+    name: Signage
+    items:
+      - id: SG-1
+        title: Entrance and brand signage intact
+        standard: "Entrance and brand signs are complete, legible and undamaged."
+        critical: false
+      - id: SG-2
+        title: Course and directional signage
+        standard: "Hole and directional signs are present and readable."
+        critical: false
+      - id: SG-3
+        title: Rules and pricing posted
+        standard: "Course rules and current pricing are posted at the check-in point."
+        critical: false
+
+  - id: operations
+    name: Operations
+    items:
+      - id: OP-1
+        title: Opening checklist completed and logged
+        standard: "The opening checklist is completed and the log entry is filled in for the day."
+        critical: false
+      - id: OP-2
+        title: Guest check-in service
+        standard: "Guests are greeted promptly and check-in is completed without an unreasonable wait."
+        critical: false
+      - id: OP-3
+        title: Cart pre-round inspection log
+        standard: "Each cart in service has a completed pre-round inspection entry."
+        critical: false
+      - id: OP-4
+        title: Driving range operations
+        standard: "Range balls are stocked and the range is open during posted hours."
+        critical: false
+        na_hint: "Mark N/A when the location has no driving range."

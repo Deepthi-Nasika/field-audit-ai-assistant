@@ -1,0 +1,77 @@
+# ILLUSTRATIVE SAMPLE standards for the POC. Not real brand standards.
+type_id: quick_service_restaurant
+type_name: Quick-Service Restaurant
+standard_id: full_audit
+standard_name: Full Audit
+brand: "Sample Quick-Service Restaurant Brand (illustrative)"
+version: "2026-12-sample-1"
+
+scoring:
+  min_pass_pct: 85
+  deadline_hours:
+    low: 72
+    medium: 48
+    high: 24
+
+categories:
+  - id: food_safety
+    name: Food Safety
+    items:
+      - id: FS-1
+        title: Hand-wash stations stocked
+        standard: "Every hand-wash station has soap, paper towels and hot water, and is not blocked."
+        critical: true
+      - id: FS-2
+        title: Hot and cold holding temperatures
+        standard: "Hot and cold held foods are within the brand's posted temperature ranges and logged."
+        critical: true
+      - id: FS-3
+        title: Date labels on prepared food
+        standard: "Prepared food is labeled with a date and is within its use-by window."
+        critical: false
+  - id: cleanliness
+    name: Cleanliness
+    items:
+      - id: CL-1
+        title: Dining area
+        standard: "Tables, seats and floors in the dining area are clean and free of debris."
+        critical: false
+      - id: CL-2
+        title: Restrooms
+        standard: "Restrooms are clean, stocked and checked at least hourly per the posted log."
+        critical: false
+      - id: CL-3
+        title: Kitchen surfaces and floors
+        standard: "Prep surfaces and kitchen floors are clean and free of grease build-up."
+        critical: false
+  - id: service
+    name: Service
+    items:
+      - id: SV-1
+        title: Greeting and order accuracy
+        standard: "Guests are greeted promptly and orders are complete and accurate."
+        critical: false
+      - id: SV-2
+        title: Wait time within brand target
+        standard: "Order-to-handoff time is within the brand's posted target during the observed period."
+        critical: false
+      - id: SV-3
+        title: Drive-thru lane operations
+        standard: "The drive-thru lane is staffed, signed and flowing during posted hours."
+        critical: false
+        na_hint: "Mark N/A when the location has no drive-thru."
+  - id: signage
+    name: Brand and Signage
+    items:
+      - id: SG-1
+        title: Exterior sign intact
+        standard: "The exterior brand sign is complete, lit and undamaged."
+        critical: false
+      - id: SG-2
+        title: Menu boards current
+        standard: "Menu boards show current items and prices with no missing or damaged panels."
+        critical: false
+      - id: SG-3
+        title: Promotional materials current
+        standard: "Promotional materials on display are current and in good condition."
+        critical: false

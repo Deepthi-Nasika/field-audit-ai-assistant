@@ -1,0 +1,31 @@
+# Field locations. Each location belongs to one franchise type; the type decides
+# which standards file the audit is scored against.
+# live_reviews: true  -> Google reviews are pulled live for this place.
+# place_id            -> Google's id for the place (found once by name + address search, then
+#                        saved here so each visit needs one Google call, not two). If it is
+#                        missing, the app looks it up from the name and address.
+# Only Wolf Creek is a real place. The "Sample" locations are made-up demo entries.
+default_location: wolf-creek
+
+locations:
+  - id: wolf-creek
+    name: Wolf Creek Golf Club
+    address: "3000 Union Rd SW, Atlanta, GA 30331"
+    franchise_type: golf_club
+    live_reviews: true
+    place_id: ChIJidBnzN4f9YgR1h0vjjRg_10
+  - id: sample-golf
+    name: Sample Golf Course (demo location)
+    address: "Demo entry, not a real site"
+    franchise_type: golf_club
+    live_reviews: false
+  - id: sample-qsr
+    name: Sample Burger Spot (demo location)
+    address: "Demo entry, not a real site"
+    franchise_type: quick_service_restaurant
+    live_reviews: false
+  - id: sample-fitness
+    name: Sample Fitness Studio (demo location)
+    address: "Demo entry, not a real site"
+    franchise_type: fitness_studio
+    live_reviews: false
