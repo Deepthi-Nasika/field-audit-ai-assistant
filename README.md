@@ -24,7 +24,7 @@ The demo runs on Groq's free tier, which allows about 3 AI reviews a minute acro
 |---|---|---|
 | Completeness check | Plain code: every item marked, notes and photo description written | none |
 | Review input | LLM reads the notes against the standard, writes findings and actions, flags vague text. A rule also flags any short, hedged Fail comment ("a little dirty") in case the AI misses it | 1 Groq call per changed input |
-| Edit flagged fields | Review won't continue while a flagged field is unchanged (at most 2 rounds of feedback) | none until edited |
+| Edit flagged fields | Review won't continue while a flagged field is unchanged. The next review only asks about fields you edited; a field that already passed stays accepted (at most 2 rounds) | 1 Groq call per round |
 | Google reviews | Places API (New): Place Details for the saved place_id, cached 24h for all visitors | 0–1 Google call |
 | Review themes | LLM groups complaints from recent reviews and links them to audit categories | 1 Groq call, cached with the reviews |
 | Score, severity of critical items, deadlines, status suggestion | Plain code from the standard's rules | none |
@@ -58,7 +58,8 @@ size on screen, and treats reviews as weak evidence next to the in-person audit.
    into the notes are ignored, and harsh or causal wording is replaced.
 4. **Thin input** ("floor looked a little dirty"). The app asks one specific question next to that field
    ("Say where it was and what exactly you saw…"). A plain-code rule catches short, hedged Fail comments every
-   time, and the review won't continue until each flagged field is edited.
+   time, and the review won't continue until each flagged field is edited. Later reviews only ask about the
+   fields that were edited, so a field that already passed is never questioned again.
 5. **Hundreds of locations, different standards.** Standards are data: one YAML file per brand standard (items,
    critical flags, deadlines). The prompt is generic and receives the standard, so adding a brand is adding a file.
    Every record stores the standard version and prompt version.
@@ -118,8 +119,9 @@ says reviews are unavailable.
 pytest -q
 ```
 
-All AI and Google calls are faked in tests, so they run offline and cost nothing. The 364 tests cover
-vague, empty and placeholder input, the hedge rule, blocked unchanged clicks, consultant severity changes,
+All AI and Google calls are faked in tests, so they run offline and cost nothing. The 368 tests cover
+vague, empty and placeholder input, the hedge rule, blocked unchanged clicks, later reviews that only ask
+about edited fields, consultant severity changes,
 AI errors and timeouts, made-up quotes, and few or no reviews.
 
 Live checks (real Groq and Google calls, December 2026): the example visit end to end, a critical food-safety

@@ -152,3 +152,44 @@ def test_retry_calls_the_ai_again_for_the_same_input():
 
 def test_state_is_a_plain_dataclass_for_session_storage():
     assert dataclasses.is_dataclass(ReviewState()) and ReviewState().status("x") is None
+
+
+# ---- later rounds only ask about what was edited ------------------------------------
+
+TWO_FIELDS = {"field_feedback": [
+    {"field": "notes", "quote": "a little dirty", "suggestion": "Say roughly how large the area was."}]}
+NEW_PHOTO_POINT = {"field_feedback": [
+    {"field": "photo", "quote": "pro shop floor", "suggestion": "Describe what is on the floor in the photo."}]}
+
+
+def test_a_field_that_passed_isnt_questioned_later_when_unchanged():
+    """Round 1 asks about the notes only. After the notes are edited, the AI suddenly asks
+    about the unchanged photo: that question is dropped and the review passes."""
+    ai, state = FakeAI(TWO_FIELDS, NEW_PHOTO_POINT), ReviewState()
+    assert review(state, A(), GOLF, ai)[0] == FEEDBACK
+    edited = A(notes="Mud across about 2 m by the pro shop door at 10:15am.")
+    assert review(state, edited, GOLF, ai)[0] == PASSED and ai.calls == 2
+
+
+def test_an_edited_field_can_still_get_a_follow_up_question():
+    still_vague = {"field_feedback": [
+        {"field": "notes", "quote": "a bit muddy", "suggestion": "Say roughly how large the area was."}]}
+    ai, state = FakeAI(TWO_FIELDS, still_vague), ReviewState()
+    review(state, A(), GOLF, ai)
+    edited = A(notes="Floor by the pro shop was a bit muddy.")
+    assert review(state, edited, GOLF, ai)[0] == FEEDBACK and state.rounds == 2
+
+
+def test_the_first_review_checks_every_field():
+    ai, state = FakeAI(NEW_PHOTO_POINT), ReviewState()
+    assert review(state, A(), GOLF, ai)[0] == FEEDBACK
+    assert [f.field for f in state.outcome.result(A(), GOLF).feedback] == ["photo"]
+
+
+def test_a_kept_flag_isnt_raised_again_after_an_unrelated_edit():
+    flag = {"field_feedback": [], "consistency_flags": [{"item_id": "CL-2", "quote": "a little dirty", "note": "Check."}]}
+    ai, state = FakeAI(flag, flag), ReviewState()
+    review(state, A(), GOLF, ai)
+    assert review(state, A(), GOLF, ai)[0] == PASSED            # kept
+    other = A(photo="Photo of the pro shop floor near the door, taken at 10:15am.")
+    assert review(state, other, GOLF, ai)[0] == PASSED and ai.calls == 2
