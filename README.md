@@ -1,4 +1,4 @@
-# Field Audit Intelligence (POC)
+# Field Audit Intelligence 
 
 An AI-assisted field audit for franchise locations. A field consultant records a visit, the AI
 checks the input against the brand standard and asks for missing detail, and the app issues a
